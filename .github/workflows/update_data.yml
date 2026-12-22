@@ -70,3 +70,17 @@ jobs:
           curl -X POST -H 'Content-type: application/json' \
             --data '{"text":"<@${{ secrets.SLACK_USER_ID }}> LibBonusId data updated for builds ${{ steps.build.outputs.build }}"}' \
             "${{ secrets.SLACK_WEBHOOK_URL }}"
+
+      - name: Publish addon_data.json release
+        working-directory: LibBonusId
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGED: ${{ steps.diff.outputs.changed }}
+        run: |
+          build=$(grep -oP '(?<=BUILD = ")[^"]+' Data.lua)
+          jq -c . "../BonusIdTool/.cache/$build/addon_data.json" > "$RUNNER_TEMP/addon_data.json"
+          if ! gh release view "$build" > /dev/null 2>&1; then
+            gh release create "$build" "$RUNNER_TEMP/addon_data.json" --target "$(git rev-parse HEAD)" --title "$build" --notes ""
+          elif [ "$CHANGED" = "true" ]; then
+            gh release upload "$build" "$RUNNER_TEMP/addon_data.json" --clobber
+          fi
